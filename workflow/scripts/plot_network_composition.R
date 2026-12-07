@@ -58,6 +58,23 @@ auto_scale <- function(values, unit = "") {
   }
 }
 
+# ── Helper: integer shares that sum to a fixed total ────────────────────────
+# Largest-remainder (Hamilton) rounding for the in-bar percentage labels.
+# Rounding each share on its own can print a set summing to 99 or 101, which
+# contradicts the 100% stack the labels sit on. Flooring first and handing the
+# leftover points to the largest discarded remainders keeps the printed labels
+# consistent. Labels only: segment heights come from the unrounded shares.
+round_shares <- function(share, total = 100) {
+  floored <- floor(share)
+  short   <- round(total - sum(floored))
+  if (short > 0) {
+    top <- order(share - floored, decreasing = TRUE)[seq_len(short)]
+    floored[top] <- floored[top] + 1
+  }
+  stopifnot(sum(floored) == total)
+  floored
+}
+
 # ── Helper: resolve vertical collisions for end-of-line labels ──────────────
 # Same strategy as plot_network_contribution.R: greedy upward push, then shift
 # the whole stack down if it overflows y_max (and up if it drops below 0).
@@ -198,7 +215,8 @@ for (input_file in composition_inputs) {
       group_by(period) %>% # nolint
       mutate(
         share     = nb_country / sum(nb_country) * 100,
-        bar_label = ifelse(share >= 5, paste0(round(share, 0), ""), "")
+        share_lab = round_shares(share),
+        bar_label = ifelse(share >= 5, paste0(share_lab, ""), "")
       ) %>% # nolint
       ungroup()
 
